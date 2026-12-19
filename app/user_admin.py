@@ -143,7 +143,6 @@ def create_user(
     password: str = Form(...),
     role: str = Form("user"),
     router_assignments: list[str] = Form([]),
-    router_assignments: list[str] = Form([]),
     router_ids: list[int] = Form([]),
 ):
     require_admin(request)
@@ -203,6 +202,7 @@ def update_user(
     username: str = Form(...),
     role: str = Form(...),
     password: str = Form(""),
+    router_assignments: list[str] = Form([]),
     router_ids: list[int] = Form([]),
 ):
     require_admin(request)

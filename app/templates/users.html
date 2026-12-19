@@ -10,8 +10,8 @@ body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
 header{background:#101c32;color:white;padding:20px 28px;display:flex;justify-content:space-between;align-items:center}
 header h1{font-size:20px;margin:0}
 header a{color:#dbeafe;text-decoration:none;font-size:13px}
-main{max-width:1350px;margin:auto;padding:25px}
-.panel{background:white;border:1px solid #e5eaf0;border-radius:10px;padding:22px;margin-bottom:22px}
+main{max-width:1350px;margin:auto;padding:20px}
+.panel{background:white;border:1px solid #e5eaf0;border-radius:10px;padding:17px;margin-bottom:17px}
 h2{font-size:17px;margin:0 0 18px}
 h3{font-size:14px;margin:12px 0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
@@ -25,18 +25,25 @@ button{border:0;border-radius:6px;padding:10px 13px;cursor:pointer;font-weight:b
 .error{background:#fee2e2;color:#991b1b;padding:12px;border-radius:7px;margin-bottom:15px;overflow-wrap:anywhere}
 .table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:12px;border-bottom:1px solid #e5eaf0;vertical-align:top}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e5eaf0;vertical-align:middle}
 th{background:#f7f9fc;white-space:nowrap}
 .badge{font-size:11px;font-weight:bold;padding:5px 8px;border-radius:20px}
 .enabled{background:#dcfce7;color:#166534}
 .disabled{background:#fee2e2;color:#991b1b}
 .hint{font-size:12px;color:#64748b;margin-top:7px}
-.user-form{min-width:350px;display:grid;gap:9px}
+.user-form{display:grid;gap:9px;min-width:280px}
 .assignments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+.router-role{min-width:175px;padding:7px;font-size:12px}
+.assignment-summary{display:flex;flex-wrap:wrap;gap:5px 12px;max-width:520px}
+.assignment-summary span{white-space:nowrap}
+.role-admin{color:#166534;font-weight:700}.role-operator{color:#1d4ed8;font-weight:700}.role-viewer{color:#64748b;font-weight:700}
+.edit-details{min-width:230px}.edit-details summary{cursor:pointer;color:#1d4ed8;font-weight:700;white-space:nowrap}
+.edit-details[open]{min-width:310px;padding:9px;border:1px solid #dbe3ee;border-radius:7px;background:#fbfdff}
+.form-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .assignments label{font-size:12px;display:flex;align-items:center;gap:7px}
 .actions{display:flex;gap:6px;flex-wrap:wrap}
 form{margin:0}
-@media(max-width:650px){main{padding:13px}.grid{grid-template-columns:1fr}header{padding:17px}.assignments{grid-template-columns:1fr}}
+@media(max-width:650px){main{padding:13px}.grid{grid-template-columns:1fr}header{padding:17px}.assignments{grid-template-columns:1fr}.edit-details[open]{min-width:260px}}
 </style>
 </head>
 <body>
@@ -55,83 +62,101 @@ form{margin:0}
 <div class="grid">
     <input type="text" name="username" placeholder="Username" maxlength="100" required>
     <input type="password" name="password" placeholder="Password (minimum 12 characters)" minlength="12" required>
-    <select name="role" id="new-role" onchange="toggleCreateAssignments()">
+    <select name="role">
         <option value="user">Normal User</option>
         <option value="admin">Administrator</option>
     </select>
 </div>
-<div id="create-assignments">
-<h3>Assign Routers</h3>
+<h3>Router-specific roles</h3>
 <div class="assignments">
 {% for r in routers %}
-<label><input type="checkbox" name="router_ids" value="{{ r.id }}"> {{ r.name }} ({{ r.management_ip }})</label>
+<label style="display:grid;gap:4px">
+    <span>{{ r.name }} <span class="hint">({{ r.management_ip }})</span></span>
+    <select class="router-role" name="router_assignments">
+        <option value="{{ r.id }}:none" selected>No access</option>
+        <option value="{{ r.id }}:admin">Admin</option>
+        <option value="{{ r.id }}:operator">Operator</option>
+        <option value="{{ r.id }}:viewer">Viewer</option>
+    </select>
+</label>
 {% else %}
 <p class="hint">No routers are registered.</p>
 {% endfor %}
 </div>
-<p class="hint">A normal user sees only assigned routers. You may create an account without assigning a router.</p>
-</div>
+<p class="hint">Account Role is global. Router Role applies only to the selected router. Global administrators retain unrestricted access.</p>
 <p><button class="primary" type="submit">Create User</button></p>
 </form>
 </section>
 
 <section class="panel">
-<h2>Registered Users</h2>
+<h2>Users</h2>
 <div class="table-wrap">
 <table>
 <thead>
-<tr><th>ID</th><th>Account</th><th>Status</th><th>Created</th><th>Last Login</th><th>Edit User / Router Access</th><th>Account Action</th></tr>
+<tr><th>ID</th><th>User</th><th>Account Role</th><th>Router-specific roles</th><th>Status</th><th>Actions</th></tr>
 </thead>
 <tbody>
 {% for u in users %}
+{% set current_roles = assignment_roles.get(u.id, {}) %}
 <tr>
 <td>{{ u.id }}</td>
-<td><strong>{{ u.username }}</strong><br>
-{% if u.role == 'admin' %}<span class="badge enabled">ADMIN</span>
-{% else %}<span class="badge secondary">USER</span>{% endif %}
-</td>
+<td><strong>{{ u.username }}</strong></td>
+<td>{% if u.role == 'admin' %}<span class="badge enabled">ADMIN</span>{% else %}<span class="badge secondary">USER</span>{% endif %}</td>
 <td>
-{% if u.is_active %}<span class="badge enabled">ACTIVE</span>
-{% else %}<span class="badge disabled">INACTIVE</span>{% endif %}
+<div class="assignment-summary">
+{% for a in assignments.get(u.id, []) %}
+<span>{{ a.router_name }}: <b class="role-{{ a.access_role }}">{{ a.access_role|upper }}</b></span>
+{% else %}
+<span class="hint">{% if u.role == 'admin' %}Global access{% else %}No router access{% endif %}</span>
+{% endfor %}
+</div>
 </td>
-<td>{{ u.created_at or '' }}</td>
-<td>{{ u.last_login or 'Never' }}</td>
+<td>{% if u.is_active %}<span class="badge enabled">ACTIVE</span>{% else %}<span class="badge disabled">INACTIVE</span>{% endif %}</td>
 <td>
+<div class="form-actions">
+<details class="edit-details">
+<summary>Edit</summary>
 <form class="user-form" method="post" action="/admin/users/{{ u.id }}/update">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Username
 <input type="text" name="username" value="{{ u.username }}" maxlength="100" required>
-<select name="role" onchange="toggleAssignments(this)">
+</label>
+<label>Account role
+<select name="role">
 <option value="user" {% if u.role == 'user' %}selected{% endif %}>Normal User</option>
 <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Administrator</option>
 </select>
-<input type="password" name="password" placeholder="New password (leave blank to keep current)" minlength="12">
-<div class="assignment-box" {% if u.role == 'admin' %}style="display:none"{% endif %}>
-<strong>Router access</strong>
-<div class="assignments">
+</label>
+<label>New password
+<input type="password" name="password" placeholder="Leave blank to keep current" minlength="12">
+</label>
+<strong>Router-specific roles</strong>
 {% for r in routers %}
-<label><input type="checkbox" name="router_ids" value="{{ r.id }}"
-{% if r.id in assignments.get(u.id, []) %}checked{% endif %}>
-{{ r.name }}</label>
+<label style="display:grid;gap:4px">
+<span>{{ r.name }}</span>
+<select class="router-role" name="router_assignments">
+<option value="{{ r.id }}:none" {% if current_roles.get(r.id, 'none') == 'none' %}selected{% endif %}>No access</option>
+<option value="{{ r.id }}:admin" {% if current_roles.get(r.id) == 'admin' %}selected{% endif %}>Admin</option>
+<option value="{{ r.id }}:operator" {% if current_roles.get(r.id) == 'operator' %}selected{% endif %}>Operator</option>
+<option value="{{ r.id }}:viewer" {% if current_roles.get(r.id) == 'viewer' %}selected{% endif %}>Viewer</option>
+</select>
+</label>
 {% else %}
 <span class="hint">No routers registered.</span>
 {% endfor %}
-</div>
-</div>
-<button class="primary" type="submit">Save User</button>
+<p class="hint">Admin = router-level administration; Operator = operational access; Viewer = read-only access. Global account administrators bypass router assignments.</p>
+<button class="primary" type="submit">Save changes</button>
 </form>
-</td>
-<td>
-<form method="post" action="/admin/users/{{ u.id }}/toggle"
-onsubmit="return confirm('{{ 'Deactivate' if u.is_active else 'Activate' }} this account?');">
+</details>
+<form method="post" action="/admin/users/{{ u.id }}/toggle" onsubmit="return confirm('{{ 'Deactivate' if u.is_active else 'Activate' }} this account?');">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-<button class="{{ 'danger' if u.is_active else 'secondary' }}" type="submit">
-{{ 'Deactivate' if u.is_active else 'Activate' }}
-</button>
+<button class="{{ 'danger' if u.is_active else 'secondary' }}" type="submit">{{ 'Deactivate' if u.is_active else 'Activate' }}</button>
 </form>
+</div>
 </td>
 </tr>
 {% else %}
-<tr><td colspan="7">No users found.</td></tr>
+<tr><td colspan="6">No users found.</td></tr>
 {% endfor %}
 </tbody>
 </table>

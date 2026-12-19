@@ -1,0 +1,80 @@
+diff --git a/app/main.py b/app/main.py
+index 0000000..0000000 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -1,6 +1,7 @@
+ from contextlib import closing
+ from datetime import datetime, timezone
++import os
+ import shutil
+ import time
+ 
+@@ -30,7 +31,11 @@ app.add_middleware(
+     session_cookie="nustech_session",
+     max_age=28800,
+     same_site="lax",
+-    https_only=False,
++    # Secure cookies are required when the dashboard is accessed over HTTPS.
++    # Set NUSTECH_SESSION_HTTPS_ONLY=false only for isolated local HTTP testing.
++    https_only=os.getenv(
++        "NUSTECH_SESSION_HTTPS_ONLY", "true"
++    ).strip().lower() in {"1", "true", "yes", "on"},
+ )
+ 
+ templates = Jinja2Templates(directory="app/templates")
+diff --git a/app/router_admin.py b/app/router_admin.py
+index 0000000..0000000 100644
+--- a/app/router_admin.py
++++ b/app/router_admin.py
+@@ -22,11 +22,15 @@ def test_router_api(host, username, password, port):
+     pool = None
+     try:
+         pool = RouterOsApiPool(
+             host=host, username=username, password=password,
+-            plaintext_login=True,
+-            port=int(port), use_ssl=False,
++            # RouterOS v7 API-SSL (normally TCP/8729). The library verifies
++            # the server certificate and hostname by default.
++            # Keep plaintext_login enabled for RouterOS v6.43+ login, but
++            # only use it inside the TLS-protected API-SSL connection.
++            plaintext_login=True,
++            port=int(port), use_ssl=True,
++            ssl_verify=True, ssl_verify_hostname=True,
+         )
+@@ -146,7 +150,7 @@ def create_router(
+     config_type: str = Form(...),
+     use_api: bool = Form(False),
+-    api_port: int = Form(8728),
++    api_port: int = Form(8729),
+     api_username: str = Form(""),
+     api_password: str = Form(""),
+     nat_router_id: str = Form(""),
+@@ -214,7 +218,7 @@ def update_router(
+     name: str = Form(...),
+     management_ip: str = Form(...),
+     syslog_source_ip: str = Form(...),
+-    api_port: int = Form(8728),
++    api_port: int = Form(8729),
+     api_username: str = Form(""),
+     api_password: str = Form(""),
+     pppoe_enabled: bool = Form(False),
+diff --git a/app/templates/routers.html b/app/templates/routers.html
+index 0000000..0000000 100644
+--- a/app/templates/routers.html
++++ b/app/templates/routers.html
+@@ -78,7 +78,7 @@
+         <div class="edit-form">
+             <input name="management_ip" placeholder="Router management IP" required>
+-            <input name="api_port" type="number" value="8728" min="1" max="65535" required>
++            <input name="api_port" type="number" value="8729" min="1" max="65535" required>
+             <input name="api_username" placeholder="API username" required>
+             <input name="api_password" type="password" placeholder="API password" required>
+         </div>
+@@ -224,7 +224,7 @@
+             <div class="field">
+                 <label>API Port</label>
+-                <input name="api_port" type="number" value="8728" min="1" max="65535" required>
++                <input name="api_port" type="number" value="8729" min="1" max="65535" required>
+             </div>
+             <div class="field">
+                 <label>NAT Router Association</label>

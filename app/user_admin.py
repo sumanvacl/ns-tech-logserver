@@ -26,14 +26,20 @@ def users_page(request, error=None, result=None, status_code=200):
         """).fetchall()
 
         assignments = conn.execute("""
-            SELECT user_id, router_id
-            FROM user_router_access
-            ORDER BY user_id, router_id
+            SELECT
+                ura.user_id, ura.router_id, ura.access_role,
+                r.name AS router_name
+            FROM user_router_access ura
+            JOIN routers r ON r.id = ura.router_id
+            WHERE r.deleted_at IS NULL
+            ORDER BY ura.user_id, r.name
         """).fetchall()
 
     assigned = {}
+    assignment_roles = {}
     for item in assignments:
-        assigned.setdefault(item["user_id"], []).append(item["router_id"])
+        assigned.setdefault(item["user_id"], []).append(item)
+        assignment_roles.setdefault(item["user_id"], {})[item["router_id"]] = item["access_role"]
 
     return templates.TemplateResponse(
         request=request,
@@ -44,6 +50,7 @@ def users_page(request, error=None, result=None, status_code=200):
             "users": users,
             "routers": routers,
             "assignments": assigned,
+            "assignment_roles": assignment_roles,
             "error": error,
             "result": result,
         },
@@ -56,10 +63,42 @@ def check_csrf(request, token):
         raise ValueError("Invalid or expired form token. Reload the page.")
 
 
-def validate_assignments(conn, router_ids):
-    ids = sorted(set(router_ids))
+ROUTER_ROLES = {"admin", "operator", "viewer"}
+
+
+def parse_router_assignments(values, legacy_router_ids=None):
+    """Parse repeated router_id:role form fields without losing per-router roles."""
+    assignments = {}
+    for value in values or []:
+        try:
+            router_id_text, access_role = value.split(":", 1)
+            router_id = int(router_id_text)
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError("Invalid router assignment.")
+
+        access_role = access_role.strip().lower()
+        if router_id < 1:
+            raise ValueError("Invalid router assignment.")
+        if access_role == "none":
+            continue
+        if access_role not in ROUTER_ROLES:
+            raise ValueError("Invalid router role.")
+        if router_id in assignments:
+            raise ValueError("A router may only be assigned once per user.")
+        assignments[router_id] = access_role
+
+    # Compatibility with the previous checkbox form during a rolling deployment.
+    if not values and legacy_router_ids:
+        for router_id in legacy_router_ids:
+            assignments[int(router_id)] = "viewer"
+
+    return assignments
+
+
+def validate_assignments(conn, assignments):
+    ids = sorted(assignments)
     if not ids:
-        return []
+        return {}
 
     rows = conn.execute("""
         SELECT id
@@ -72,7 +111,7 @@ def validate_assignments(conn, router_ids):
     if valid_ids != set(ids):
         raise ValueError("One or more selected routers are invalid or deleted.")
 
-    return ids
+    return assignments
 
 
 def ensure_another_active_admin(conn, user_id):
@@ -103,6 +142,8 @@ def create_user(
     username: str = Form(...),
     password: str = Form(...),
     role: str = Form("user"),
+    router_assignments: list[str] = Form([]),
+    router_assignments: list[str] = Form([]),
     router_ids: list[int] = Form([]),
 ):
     require_admin(request)
@@ -128,22 +169,25 @@ def create_user(
             if existing:
                 raise ValueError("That username already exists.")
 
-            selected = []
-            if role == "user":
-                selected = validate_assignments(conn, router_ids)
+            selected = validate_assignments(
+                conn,
+                parse_router_assignments(router_assignments, router_ids),
+            )
 
-            new_user = conn.execute("""
-                INSERT INTO dashboard_users
-                    (username, password_hash, role, is_active)
-                VALUES (%s, %s, %s, TRUE)
-                RETURNING id
-            """, (username, password_hash, role)).fetchone()
+            with conn.transaction():
+                new_user = conn.execute("""
+                    INSERT INTO dashboard_users
+                        (username, password_hash, role, is_active)
+                    VALUES (%s, %s, %s, TRUE)
+                    RETURNING id
+                """, (username, password_hash, role)).fetchone()
 
-            for router_id in selected:
-                conn.execute("""
-                    INSERT INTO user_router_access (user_id, router_id)
-                    VALUES (%s, %s)
-                """, (new_user["id"], router_id))
+                for router_id, access_role in selected.items():
+                    conn.execute("""
+                        INSERT INTO user_router_access
+                            (user_id, router_id, access_role)
+                        VALUES (%s, %s, %s)
+                    """, (new_user["id"], router_id, access_role))
 
         return RedirectResponse("/admin/users", status_code=303)
 
@@ -195,35 +239,38 @@ def update_user(
             if current["role"] == "admin" and current["is_active"] and role != "admin":
                 ensure_another_active_admin(conn, user_id)
 
-            selected = []
-            if role == "user":
-                selected = validate_assignments(conn, router_ids)
+            selected = validate_assignments(
+                conn,
+                parse_router_assignments(router_assignments, router_ids),
+            )
 
-            if password:
-                password_hash = hash_password(password)
-                conn.execute("""
-                    UPDATE dashboard_users
-                    SET username = %s, role = %s,
-                        password_hash = %s, updated_at = NOW()
-                    WHERE id = %s
-                """, (username, role, password_hash, user_id))
-            else:
-                conn.execute("""
-                    UPDATE dashboard_users
-                    SET username = %s, role = %s, updated_at = NOW()
-                    WHERE id = %s
-                """, (username, role, user_id))
+            with conn.transaction():
+                if password:
+                    password_hash = hash_password(password)
+                    conn.execute("""
+                        UPDATE dashboard_users
+                        SET username = %s, role = %s,
+                            password_hash = %s, updated_at = NOW()
+                        WHERE id = %s
+                    """, (username, role, password_hash, user_id))
+                else:
+                    conn.execute("""
+                        UPDATE dashboard_users
+                        SET username = %s, role = %s, updated_at = NOW()
+                        WHERE id = %s
+                    """, (username, role, user_id))
 
-            # Admins have unrestricted access; assignments apply only to normal users.
-            conn.execute("""
-                DELETE FROM user_router_access WHERE user_id = %s
-            """, (user_id,))
-
-            for router_id in selected:
+                # Replace only this user's assignments; preserve every other user's access.
                 conn.execute("""
-                    INSERT INTO user_router_access (user_id, router_id)
-                    VALUES (%s, %s)
-                """, (user_id, router_id))
+                    DELETE FROM user_router_access WHERE user_id = %s
+                """, (user_id,))
+
+                for router_id, access_role in selected.items():
+                    conn.execute("""
+                        INSERT INTO user_router_access
+                            (user_id, router_id, access_role)
+                        VALUES (%s, %s, %s)
+                    """, (user_id, router_id, access_role))
 
         return RedirectResponse("/admin/users", status_code=303)
 

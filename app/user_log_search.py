@@ -55,6 +55,7 @@ def router_access_condition(user, router_id_expression):
             FROM user_router_access ura
             WHERE ura.user_id = %s
               AND ura.router_id = {router_id}
+              AND ura.access_role IN ('admin', 'operator', 'viewer')
         )
         """.format(router_id=router_id_expression),
         [user["id"]],

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Monitoring - Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:18px 25px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:#cbd5e1;text-decoration:none;margin-right:15px;font-size:13px}
+main{padding:25px;max-width:1700px;margin:auto}
+h2{margin:0 0 7px;font-size:21px}
+p{color:#64748b;font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+input,select{padding:10px;border:1px solid #d8e0eb;border-radius:6px;background:white}
+input{min-width:240px;flex:1}
+button{padding:9px 13px;border:0;border-radius:6px;background:#1d4ed8;color:white;cursor:pointer}
+.table-wrap{overflow-x:auto;background:white;border:1px solid #e8edf4;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0f5;white-space:nowrap}
+th{background:#f7f9fc;color:#526176;font-size:11px;text-transform:uppercase}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+.count{font-size:12px;color:#64748b;margin:12px 0}
+@media(max-width:650px){main{padding:15px}header{padding:15px;flex-wrap:wrap}input{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <strong>NUSTECH LOGSERVER</strong>
+ <nav>
+  <a href="/">Dashboard</a>
+  <a href="/sessions">PPPoE Sessions</a>
+  <a href="/traffic">Traffic Monitoring</a>
+ </nav>
+ <form method="post" action="/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Logout</button>
+ </form>
+</header>
+<main>
+ <h2>Traffic Monitoring</h2>
+ <p>Detailed traffic-flow records collected from MikroTik routers.</p>
+ <div class="toolbar">
+  <input id="search" type="search" placeholder="Search username, IP, MAC, protocol or router...">
+  <select id="protocol">
+   <option value="all">All protocols</option>
+   {% for f in traffic_logs if f.protocol %}
+   <option value="{{ f.protocol|lower }}">{{ f.protocol }}</option>
+   {% endfor %}
+  </select>
+  <button onclick="location.reload()">Refresh</button>
+ </div>
+ <div class="count" id="count"></div>
+ <div class="table-wrap">
+ <table id="traffic">
+ <thead><tr>
+  <th>Username</th><th>MAC Address</th><th>PPPoE IP</th>
+  <th>Source IP</th><th>Source Port</th>
+  <th>Destination IP</th><th>Destination Port</th>
+  <th>Router</th><th>Timestamp</th>
+ </tr></thead>
+ <tbody>
+ {% for f in traffic_logs %}
+ <tr data-protocol="{{ (f.protocol or '')|lower }}">
+  <td><strong>{{ f.pppoe_username or 'N/A' }}</strong></td>
+  <td>{{ f.mac_address or 'N/A' }}</td>
+  <td>{{ f.pppoe_ip or 'N/A' }}</td>
+  <td>{{ f.source_ip }}</td><td>{{ f.source_port or '-' }}</td>
+  <td>{{ f.destination_ip }}</td><td>{{ f.destination_port or '-' }}</td>
+  <td>{{ f.router_name }}</td>
+  <td>{{ f.started_at.strftime('%Y-%m-%d %H:%M:%S') if f.started_at else 'N/A' }}</td>
+ </tr>
+ {% else %}
+ <tr><td colspan="9" class="empty">No traffic records found.</td></tr>
+ {% endfor %}
+ </tbody></table></div>
+</main>
+<script>
+function filterRows(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const protocol=document.getElementById('protocol').value;
+ let shown=0;
+ document.querySelectorAll('#traffic tbody tr[data-protocol]').forEach(row=>{
+  const matchText=row.innerText.toLowerCase().includes(q);
+  const matchProtocol=protocol==='all'||row.dataset.protocol===protocol;
+  row.style.display=matchText&&matchProtocol?'':'none';
+  if(matchText&&matchProtocol)shown++;
+ });
+ document.getElementById('count').textContent=shown+' traffic record(s) displayed';
+}
+document.getElementById('search').addEventListener('input',filterRows);
+document.getElementById('protocol').addEventListener('change',filterRows);
+filterRows();
+</script>
+</body>
+</html>

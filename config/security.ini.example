@@ -1,0 +1,12 @@
+[database]
+host = 127.0.0.1
+port = 5432
+dbname = nustech_logs
+password = CHANGE_ME_ADMIN_DATABASE_PASSWORD
+sslmode = require
+
+[security]
+# Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+fernet_key = CHANGE_ME_FERNET_KEY
+# Generate with: python -c "import secrets; print(secrets.token_urlsafe(48))"
+session_secret = CHANGE_ME_LONG_RANDOM_SESSION_SECRET

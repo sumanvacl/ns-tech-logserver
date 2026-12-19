@@ -1,0 +1,17 @@
+[router]
+# Legacy/global API credentials used by the PPPoE collector.
+# Keep this file private. Router-specific encrypted credentials are managed in the dashboard.
+host = CHANGE_ME_ROUTER_IP
+port = 8729
+username = CHANGE_ME
+password = CHANGE_ME
+use_ssl = true
+plaintext_login = false
+
+[database]
+host = 127.0.0.1
+port = 5432
+dbname = nustech_logs
+user = nustech_log
+sslmode = require
+passfile = /etc/nustech-logserver/pgpass

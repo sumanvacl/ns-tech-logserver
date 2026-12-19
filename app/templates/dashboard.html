@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nustech Logserver</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:235px;background:#101c32;color:#fff;padding:25px 17px;flex-shrink:0}
+.brand{font-size:19px;font-weight:bold;letter-spacing:.5px;padding:8px 10px}
+.brand small{display:block;font-size:11px;color:#91a4bf;font-weight:normal;margin-top:7px}
+.nav-title{font-size:10px;color:#8294ad;margin:35px 10px 12px;letter-spacing:1.5px}
+.nav-item{display:block;padding:12px 13px;color:#cbd5e1;border-radius:7px;margin-bottom:5px;font-size:13px}
+.nav-item.active{background:#263c5e;color:white}
+.main{flex:1;min-width:0}
+.topbar{height:75px;background:white;border-bottom:1px solid #e5eaf0;padding:0 28px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.topbar h1{font-size:19px;margin:0}
+.account{display:flex;align-items:center;gap:13px;font-size:13px}
+.role{background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:20px;font-weight:bold;font-size:11px}
+.logout{border:0;background:#fee2e2;color:#991b1b;padding:9px 13px;border-radius:6px;font-weight:bold;cursor:pointer}
+.container{max-width:1600px;margin:auto;padding:25px 28px}
+.welcome{margin-bottom:23px}
+.welcome h2{font-size:20px;margin:0 0 6px}
+.welcome p{margin:0;color:#64748b;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:white;padding:21px;border-radius:10px;border:1px solid #e8edf4;box-shadow:0 2px 7px #00000008}
+.card small{font-size:12px;color:#64748b}
+.number{font-size:29px;font-weight:bold;margin-top:12px;color:#172033}
+.green{color:#16a34a}
+.section{margin-top:29px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.section h3{font-size:16px;margin:0}
+.tools{display:flex;gap:8px;align-items:center}
+.search{padding:9px 11px;border:1px solid #d8e0eb;border-radius:6px;font-size:12px;width:220px;max-width:100%}
+.refresh{padding:9px 13px;border:0;background:#1d4ed8;color:white;border-radius:6px;cursor:pointer;font-size:12px}
+.table-wrap{overflow-x:auto;border:1px solid #e8edf4;border-radius:9px;background:white}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:13px 12px;text-align:left;border-bottom:1px solid #edf0f5;white-space:nowrap}
+th{background:#f7f9fc;color:#526176;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+tbody tr:hover{background:#f8fafc}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:bold}
+.success{background:#dcfce7;color:#166534}
+.failed{background:#fee2e2;color:#991b1b}
+.other{background:#fef3c7;color:#92400e}
+.muted{color:#64748b}
+footer{padding:25px 0;color:#94a3b8;font-size:11px}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+@media(max-width:950px){
+ .sidebar{width:190px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .layout{display:block}
+ .sidebar{width:100%;padding:13px 17px}
+ .brand small{display:inline;margin-left:8px}
+ .nav-title,.nav-item{display:none}
+ .topbar{padding:0 15px;height:auto;min-height:70px;flex-wrap:wrap}
+ .container{padding:17px 13px}
+ .stats{grid-template-columns:1fr 1fr;gap:9px}
+ .card{padding:15px}
+ .number{font-size:24px}
+ .section-head{align-items:flex-start;flex-direction:column}
+ .tools{width:100%}
+ .search{flex:1;width:100%}
+ .account{gap:7px}
+}
+
+.disk-chart-wrap{
+    display:flex;
+    align-items:center;
+    gap:25px;
+    flex-wrap:wrap;
+    margin-top:18px;
+}
+.disk-chart{
+    width:150px;
+    height:150px;
+    border-radius:50%;
+    background:conic-gradient(
+        #2563eb 0% {{ system_metrics.disk_percent }}%,
+        #22c55e {{ system_metrics.disk_percent }}% 100%
+    );
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+}
+.disk-chart-inner{
+    width:92px;
+    height:92px;
+    background:white;
+    border-radius:50%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+}
+.disk-chart-inner strong{font-size:21px}
+.disk-legend{font-size:13px;line-height:2}
+.disk-legend span{
+    display:inline-block;
+    width:10px;
+    height:10px;
+    border-radius:3px;
+    margin-right:7px;
+}
+.disk-used{background:#2563eb}
+.disk-free{background:#22c55e}
+
+
+.resource-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.resource-card {
+    padding: 25px;
+}
+
+.resource-heading {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.resource-icon {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.cpu-icon {
+    background: linear-gradient(145deg, #8055e8, #6035c5);
+    box-shadow: 0 9px 18px rgba(112,69,216,.22);
+}
+
+.ram-icon {
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    box-shadow: 0 9px 18px rgba(37,99,235,.20);
+}
+
+.resource-title {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: .8px;
+    flex: 1;
+}
+
+.resource-value {
+    color: #172033;
+    font-size: 29px;
+    font-weight: bold;
+}
+
+.resource-track {
+    height: 10px;
+    background: #e5e7eb;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-top: 23px;
+}
+
+.resource-fill {
+    height: 100%;
+    background: #10b981;
+    border-radius: 20px;
+    transition: width .5s ease;
+}
+
+.resource-subtext {
+    color: #94a3b8;
+    font-size: 12px;
+    margin-top: 11px;
+}
+
+.customer-stats {
+    margin-top: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media(max-width:650px) {
+    .resource-grid {
+        grid-template-columns: 1fr;
+    }
+    .resource-card {
+        padding: 18px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+<div class="layout">
+
+<aside class="sidebar">
+    <div class="brand">
+        NUSTECH
+        <small>LOGSERVER PLATFORM</small>
+    </div>
+
+    <div class="nav-title">MAIN MENU</div>
+    <a href="/" class="nav-item active" style="color:inherit;text-decoration:none;display:block">⌂ &nbsp; Dashboard</a>
+
+    <div class="nav-title">MONITORING</div>
+    <a href="/sessions" class="nav-item" style="color:inherit;text-decoration:none;display:block">◉ &nbsp; PPPoE Sessions</a>
+    <a href="/traffic" class="nav-item" style="color:inherit;text-decoration:none;display:block">⇄ &nbsp; Traffic Monitoring</a>
+    <a href="/user-log-search" class="nav-item" style="color:inherit;text-decoration:none;display:block">⌕ &nbsp; User Log Search</a>
+    <a href="/events" class="nav-item" style="color:inherit;text-decoration:none;display:block">▤ &nbsp; Router Events</a>
+    <a href="/collector-status" class="nav-item" style="color:inherit;text-decoration:none;display:block">⌁ &nbsp; Collector Status</a>
+
+    <div class="nav-title">ADMINISTRATION</div>
+    {% if user.role == 'admin' %}
+    <a href="http://172.27.27.34:8782/admin/routers" class="nav-item" style="color:inherit;text-decoration:none;display:block">⚙ &nbsp; Router Management</a>
+    <a href="/admin/users" class="nav-item" style="color:inherit;text-decoration:none;display:block">♙ &nbsp; User Management</a>
+    {% endif %}
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+    <h1>Network Operations Dashboard</h1>
+
+    <div class="account">
+        <span>{{ user.username }}</span>
+        <span class="role">{{ user.role|upper }}</span>
+
+        <form method="post" action="/logout" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="logout" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+
+<div class="container">
+
+    <div class="welcome">
+        <h2>System Overview</h2>
+        <p>Centralized MikroTik PPPoE and network traffic monitoring.</p>
+    </div>
+
+    <div class="stats">
+        <div class="card">
+            <small>Registered Routers</small>
+            <div class="number">{{ stats.routers }}</div>
+        </div>
+
+        <div class="card">
+            <small>Active PPPoE Sessions</small>
+            <div class="number green">{{ stats.active_sessions }}</div>
+        </div>
+
+        <div class="card">
+            <small>Total Session Records</small>
+            <div class="number">{{ stats.total_sessions }}</div>
+        </div>
+
+        <div class="card">
+            <small>Registered Subscribers</small>
+            <div class="number">{{ stats.total_users }}</div>
+        </div>
+
+        <div class="card">
+            <small>Traffic Flow Records</small>
+            <div class="number">{{ stats.total_flows }}</div>
+        </div>
+
+        <div class="card">
+            <small>Disk Space Distribution</small>
+
+            <div class="disk-chart-wrap">
+                <div>
+                    <strong>Log Storage SSD (/data)</strong>
+                    <div class="disk-chart" style="background:conic-gradient(#2563eb 0% {{ system_metrics.data_disk_percent }}%, #22c55e {{ system_metrics.data_disk_percent }}% 100%)">
+                        <div class="disk-chart-inner">
+                            <strong>{{ system_metrics.data_disk_percent }}%</strong>
+                            <small>Used</small>
+                        </div>
+                    </div>
+                    <div class="disk-legend">
+                        <div><span class="disk-used"></span>Used: {{ system_metrics.data_disk_used }} GB</div>
+                        <div><span class="disk-free"></span>Available: {{ system_metrics.data_disk_available }} GB</div>
+                        <div>Total: {{ system_metrics.data_disk_total }} GB</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="welcome" style="margin-top:30px">
+        <h2>Server & Storage Overview</h2>
+        <p>Live server resource usage and PPPoE customer statistics.</p>
+    </div>
+
+    <div class="resource-grid">
+        <div class="card resource-card">
+            <div class="resource-heading">
+                <div class="resource-icon cpu-icon">CPU</div>
+                <div class="resource-title">CPU USAGE</div>
+                <div class="resource-value">{{ system_metrics.cpu }}%</div>
+            </div>
+            <div class="resource-track">
+                <div class="resource-fill"
+                     style="width:{{ [[system_metrics.cpu, 0]|max, 100]|min }}%"></div>
+            </div>
+            <div class="resource-subtext">Processor utilization</div>
+        </div>
+
+        <div class="card resource-card">
+            <div class="resource-heading">
+                <div class="resource-icon ram-icon">RAM</div>
+                <div class="resource-title">MEMORY (RAM)</div>
+                <div class="resource-value">
+                    {{ ((system_metrics.ram_used / system_metrics.ram_total * 100) if system_metrics.ram_total else 0)|round(1) }}%
+                </div>
+            </div>
+            <div class="resource-track">
+                <div class="resource-fill"
+                     style="width:{{ [[(system_metrics.ram_used / system_metrics.ram_total * 100) if system_metrics.ram_total else 0, 0]|max, 100]|min }}%"></div>
+            </div>
+            <div class="resource-subtext">
+                {{ system_metrics.ram_used }} GB used / {{ system_metrics.ram_total }} GB total
+            </div>
+        </div>
+    </div>
+
+    <div class="stats customer-stats">
+        <div class="card">
+            <small>Today's Connected Client</small>
+            <div class="number green">{{ today_connected }}</div>
+        </div>
+
+        <div class="card">
+            <small>Total PPPoE Customers</small>
+            <div class="number">{{ total_customers }}</div>
+        </div>
+    </div>
+
+<section class="section">
+        <div class="section-head">
+            <h3>Active PPPoE Sessions</h3>
+            <div class="tools">
+                <input class="search" type="search"
+                       placeholder="Search sessions..."
+                       oninput="filterTable(this,'sessions-table')">
+                <button class="refresh" onclick="location.reload()">Refresh</button>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+        <table id="sessions-table">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>IPv4/IPv6 Address</th>
+                    <th>MAC Address</th>
+                    <th>Destination IP</th>
+                    <th>Router</th>
+                    <th>Session Started</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for s in sessions %}
+                <tr>
+                    <td><strong>{{ s.username }}</strong></td>
+                    <td>
+                        {% if s.assigned_ipv4 %}{{ s.assigned_ipv4 }}{% endif %}
+                        {% if s.assigned_ipv4 and s.assigned_ipv6 %}<br>{% endif %}
+                        {% if s.assigned_ipv6 %}{{ s.assigned_ipv6 }}{% endif %}
+                        {% if not s.assigned_ipv4 and not s.assigned_ipv6 %}N/A{% endif %}
+                    </td>
+                    <td>{{ s.mac_address or 'N/A' }}</td>
+                    <td>{{ s.destination_ip or 'N/A' }}</td>
+                    <td>{{ s.router_name }}</td>
+                    <td>{{ s.started_at.strftime('%Y-%m-%d %H:%M:%S') if s.started_at else 'N/A' }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="empty">No active sessions found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h3>Traffic Analytics</h3>
+            <span style="font-size:12px;color:#94a3b8;">
+                {{ "{:,}".format(ingestion_total) }} events / 24h
+                | peak {{ "{:,}".format(ingestion_peak) }}/h
+            </span>
+        </div>
+
+        <div style="padding:12px 4px;">
+            <h3 style="margin:0 0 18px;font-size:20px;">
+                Ingestion rate — last 24 hours (events / hour)
+            </h3>
+            <div id="ingestionChartWrap" style="width:100%;height:320px;position:relative;">
+                <canvas id="ingestionChart"
+                        role="img"
+                        aria-label="Hourly traffic ingestion rate over the last 24 hours"
+                        style="width:100%;height:100%;"></canvas>
+                <div id="ingestionTooltip"
+                     style="display:none;position:absolute;z-index:10;background:#1f2937;color:#fff;padding:10px 13px;border-radius:8px;font-size:12px;line-height:1.6;box-shadow:0 5px 18px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap;">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h3>Top Talker IP - Last 1 Hour</h3>
+            <span style="font-size:12px;color:#94a3b8;">Top 10 by source traffic</span>
+        </div>
+
+        {% if top_talkers %}
+        <style>
+            .talker-item {
+                display:grid;
+                grid-template-columns:35px minmax(0, 1fr) 100px;
+                gap:12px;
+                align-items:center;
+                margin:15px 0;
+            }
+            .talker-rank { color:#94a3b8; font-weight:bold; }
+            .talker-ip { font-weight:600; overflow-wrap:anywhere; }
+.talker-item > div:nth-child(2) { min-width:0; width:100%; }
+            .talker-bar-bg {
+                display:flex;
+                justify-content:flex-start;
+                width:100%;
+                margin-left:0;
+                height:9px;
+                background:#263449;
+                border-radius:10px;
+                overflow:hidden;
+                margin-top:7px;
+            }
+            .talker-bar {
+                height:100%;
+                background:linear-gradient(90deg,#2563eb,#06b6d4);
+                border-radius:10px;
+                transform-origin:left center;
+            }
+            .talker-volume {
+                text-align:right;
+                font-weight:600;
+                font-size:13px;
+            }
+            .talker-table { margin-top:22px; }
+            @media(max-width:600px) {
+                .talker-item { grid-template-columns:25px minmax(0, 1fr) 80px; gap:7px; }
+            }
+        </style>
+
+        <div style="padding:12px 4px;">
+            {% for t in top_talkers %}
+            <div class="talker-item">
+                <div class="talker-rank">#{{ loop.index }}</div>
+                <div style="min-width:0;width:100%;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                        <div class="talker-ip">{{ t.source_ip }}</div>
+                        <div class="talker-ip" style="text-align:right;">{{ t.destination_ip }}</div>
+                    </div>
+                    <div class="talker-bar-bg">
+                        <div class="talker-bar"
+                             style="width:{{ ((t.total_bytes / top_talkers[0].total_bytes * 100) if top_talkers[0].total_bytes else 0)|round(1) }}%;">
+                        </div>
+                    </div>
+                </div>
+                <div class="talker-volume">
+                    {% if t.total_bytes >= 1073741824 %}
+                        {{ "%.2f"|format(t.total_bytes / 1073741824) }} GB
+                    {% elif t.total_bytes >= 1048576 %}
+                        {{ "%.2f"|format(t.total_bytes / 1048576) }} MB
+                    {% elif t.total_bytes >= 1024 %}
+                        {{ "%.2f"|format(t.total_bytes / 1024) }} KB
+                    {% else %}
+                        {{ t.total_bytes }} B
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="table-wrap talker-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Source IP</th>
+                        <th>Destination IP</th>
+                        <th>PPPoE Username</th>
+                        <th>Total Traffic</th>
+                        <th>Records</th>
+                        <th>Router</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for t in top_talkers %}
+                    <tr>
+                        <td>#{{ loop.index }}</td>
+                        <td><strong>{{ t.source_ip }}</strong></td>
+                        <td>{{ t.destination_ip }}</td>
+                        <td>{{ t.pppoe_username }}</td>
+                        <td>
+                            {% if t.total_bytes >= 1073741824 %}
+                                {{ "%.2f"|format(t.total_bytes / 1073741824) }} GB
+                            {% elif t.total_bytes >= 1048576 %}
+                                {{ "%.2f"|format(t.total_bytes / 1048576) }} MB
+                            {% elif t.total_bytes >= 1024 %}
+                                {{ "%.2f"|format(t.total_bytes / 1024) }} KB
+                            {% else %}
+                                {{ t.total_bytes }} B
+                            {% endif %}
+                        </td>
+                        <td>{{ t.record_count }}</td>
+                        <td>{{ t.router_name }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div class="empty">No traffic records found in the last 24 hours.</div>
+        {% endif %}
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h3>Recent Traffic Activity</h3>
+            <input class="search" type="search"
+                   placeholder="Search traffic..."
+                   oninput="filterTable(this,'traffic-table')">
+        </div>
+
+        <div class="table-wrap">
+        <table id="traffic-table">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>MAC Address</th>
+                    <th>Source IP</th>
+                    <th>Source Port</th>
+                    <th>Destination IP</th>
+                    <th>Destination Port</th>
+                    <th>Router</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for f in traffic_logs %}
+                <tr>
+                    <td><strong>{{ f.pppoe_username or 'N/A' }}</strong></td>
+                    <td>{{ f.mac_address or 'N/A' }}</td>
+                    <td>{{ f.source_ip or 'N/A' }}</td>
+                    <td>{{ f.source_port or '-' }}</td>
+                    <td>{{ f.destination_ip or 'N/A' }}</td>
+                    <td>{{ f.destination_port or '-' }}</td>
+                    <td>{{ f.router_name }}</td>
+                    <td>{{ f.started_at.strftime('%Y-%m-%d %H:%M:%S') if f.started_at else 'N/A' }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="8" class="empty">No traffic records found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+
+
+    <footer>
+        Nustech Logserver | Authenticated access | Dashboard refreshes manually.
+    </footer>
+
+</div>
+</main>
+</div>
+
+<script>
+const ingestionData = {{ ingestion_chart | tojson }};
+
+let ingestionPoints = [];
+let ingestionPlot = null;
+
+function drawIngestionChart() {
+    const canvas = document.getElementById("ingestionChart");
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = rect.width * ratio;
+    canvas.height = rect.height * ratio;
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    const width = rect.width;
+    const height = rect.height;
+    const left = 72, right = 14, top = 14, bottom = 48;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    const values = ingestionData.map(p => Number(p.count) || 0);
+    const maxValue = Math.max(0, ...values);
+    const axisMax = maxValue > 0 ? maxValue * 1.12 : 1;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const x = i => left + (i / Math.max(1, values.length - 1)) * plotWidth;
+    const y = v => top + plotHeight - (v / axisMax) * plotHeight;
+
+    ctx.font = "11px Arial";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    // Fixed Y-axis and horizontal gridlines.
+    for (let i = 0; i <= 5; i++) {
+        const value = axisMax * i / 5;
+        const yy = y(value);
+
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(148,163,184,0.25)";
+        ctx.lineWidth = 1;
+        ctx.moveTo(left, yy);
+        ctx.lineTo(width - right, yy);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(value.toLocaleString("en-US"), left - 9, yy);
+    }
+
+    // Vertical gridlines and hourly labels.
+    ingestionData.forEach((point, i) => {
+        const xx = x(i);
+
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(148,163,184,0.14)";
+        ctx.moveTo(xx, top);
+        ctx.lineTo(xx, top + plotHeight);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = width < 650 ? "9px Arial" : "10px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(point.label, xx, top + plotHeight + 12);
+    });
+
+    if (!values.length) {
+        ingestionPoints = [];
+        return;
+    }
+
+    const points = values.map((v, i) => ({
+        x: x(i),
+        y: y(Math.max(0, Math.min(axisMax, v))),
+        value: v,
+        label: ingestionData[i].label
+    }));
+
+    ingestionPoints = points;
+    ingestionPlot = {left, right, top, bottom, plotWidth, plotHeight};
+
+    // Smooth curve path.
+    function drawCurve() {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+
+        for (let i = 1; i < points.length; i++) {
+            const prev = points[i - 1];
+            const curr = points[i];
+            const midX = (prev.x + curr.x) / 2;
+            const midY = (prev.y + curr.y) / 2;
+            ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
+        }
+
+        const last = points[points.length - 1];
+        ctx.lineTo(last.x, last.y);
+    }
+
+    // Gradient area fill.
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, top + plotHeight);
+    ctx.lineTo(points[0].x, points[0].y);
+
+    for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        ctx.quadraticCurveTo(
+            prev.x, prev.y,
+            (prev.x + curr.x) / 2,
+            (prev.y + curr.y) / 2
+        );
+    }
+
+    const last = points[points.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.lineTo(last.x, top + plotHeight);
+    ctx.closePath();
+
+    const gradient = ctx.createLinearGradient(0, top, 0, top + plotHeight);
+    gradient.addColorStop(0, "rgba(37,99,235,0.24)");
+    gradient.addColorStop(1, "rgba(37,99,235,0.02)");
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    // Blue curved line.
+    drawCurve();
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Circular markers on every hourly point.
+    points.forEach(point => {
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#2563eb";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+    });
+}
+
+function hideIngestionTooltip() {
+    const tooltip = document.getElementById("ingestionTooltip");
+    if (tooltip) tooltip.style.display = "none";
+}
+
+function showIngestionTooltip(event) {
+    const canvas = document.getElementById("ingestionChart");
+    const tooltip = document.getElementById("ingestionTooltip");
+    if (!canvas || !tooltip || !ingestionPoints.length) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = event.clientX - rect.left;
+    const mouseY = event.clientY - rect.top;
+
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    ingestionPoints.forEach(point => {
+        const distance = Math.hypot(mouseX - point.x, mouseY - point.y);
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = point;
+        }
+    });
+
+    // Only activate near a plotted marker.
+    if (!nearest || nearestDistance > 16) {
+        hideIngestionTooltip();
+        return;
+    }
+
+    tooltip.innerHTML =
+        '<div style="font-weight:700;margin-bottom:4px;">' +
+        nearest.label +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:7px;">' +
+        '<span style="width:9px;height:9px;background:#2563eb;display:inline-block;border-radius:2px;"></span>' +
+        '<span>Events/hour: ' + Math.round(nearest.value).toString() + '</span>' +
+        '</div>';
+
+    tooltip.style.display = "block";
+
+    const wrap = document.getElementById("ingestionChartWrap");
+    const wrapRect = wrap.getBoundingClientRect();
+
+    let tooltipX = nearest.x + 12;
+    let tooltipY = nearest.y - tooltip.offsetHeight - 12;
+
+    if (tooltipX + tooltip.offsetWidth > wrapRect.width - 5) {
+        tooltipX = nearest.x - tooltip.offsetWidth - 12;
+    }
+
+    if (tooltipY < 5) {
+        tooltipY = nearest.y + 12;
+    }
+
+    tooltip.style.left = Math.max(5, tooltipX) + "px";
+    tooltip.style.top = Math.max(5, tooltipY) + "px";
+}
+
+const ingestionCanvas = document.getElementById("ingestionChart");
+if (ingestionCanvas) {
+    ingestionCanvas.addEventListener("mousemove", showIngestionTooltip);
+    ingestionCanvas.addEventListener("mouseleave", hideIngestionTooltip);
+
+    ingestionCanvas.addEventListener("touchstart", event => {
+        if (event.touches.length) {
+            showIngestionTooltip(event.touches[0]);
+        }
+    }, {passive: true});
+
+    ingestionCanvas.addEventListener("touchend", hideIngestionTooltip);
+}
+
+drawIngestionChart();
+window.addEventListener("resize", () => {
+    hideIngestionTooltip();
+    drawIngestionChart();
+});
+
+function filterTable(input, tableId) {
+    const query = input.value.toLowerCase();
+    const rows = document.querySelectorAll('#' + tableId + ' tbody tr');
+
+    rows.forEach(row => {
+        row.style.display =
+            row.innerText.toLowerCase().includes(query) ? '' : 'none';
+    });
+}
+</script>
+</body>
+</html>

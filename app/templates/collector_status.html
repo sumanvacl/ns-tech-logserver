@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collector Status | Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:235px;background:#101c32;color:#fff;padding:25px 17px;flex-shrink:0}
+.brand{font-size:19px;font-weight:bold;letter-spacing:.5px;padding:8px 10px}
+.brand small{display:block;font-size:11px;color:#91a4bf;font-weight:normal;margin-top:7px}
+.nav-title{font-size:10px;color:#8294ad;margin:35px 10px 12px;letter-spacing:1.5px}
+.nav-item{display:block;padding:12px 13px;color:#cbd5e1;border-radius:7px;margin-bottom:5px;font-size:13px;text-decoration:none}
+.nav-item.active{background:#263c5e;color:white}
+.main{flex:1;min-width:0}
+.topbar{min-height:75px;background:white;border-bottom:1px solid #e5eaf0;padding:15px 28px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.topbar h1{font-size:19px;margin:0}
+.account{display:flex;align-items:center;gap:13px;font-size:13px}
+.role{background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:20px;font-weight:bold;font-size:11px}
+.logout{border:0;background:#fee2e2;color:#991b1b;padding:9px 13px;border-radius:6px;font-weight:bold;cursor:pointer}
+.container{max-width:1600px;margin:auto;padding:25px 28px}
+.section-head{margin-bottom:16px}
+.section-head h2{font-size:20px;margin:0 0 7px}
+.section-head p{font-size:13px;color:#64748b;margin:0}
+.table-wrap{overflow-x:auto;border:1px solid #e8edf4;border-radius:9px;background:white}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:13px 12px;text-align:left;border-bottom:1px solid #edf0f5;white-space:nowrap}
+th{background:#f7f9fc;color:#526176;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+tbody tr:hover{background:#f8fafc}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:bold}
+.success{background:#dcfce7;color:#166534}
+.failed{background:#fee2e2;color:#991b1b}
+.other{background:#fef3c7;color:#92400e}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+.back{display:inline-block;margin-bottom:18px;color:#1d4ed8;text-decoration:none;font-size:13px}
+footer{padding:25px 0;color:#94a3b8;font-size:11px}
+@media(max-width:650px){
+.layout{display:block}.sidebar{width:100%;padding:13px 17px}
+.nav-title,.nav-item{display:none}.topbar{padding:15px;flex-wrap:wrap}
+.container{padding:17px 13px}.account{gap:7px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+    <div class="brand">NUSTECH<small>LOGSERVER PLATFORM</small></div>
+    <div class="nav-title">MAIN MENU</div>
+    <a href="/" class="nav-item">⌂ &nbsp; Dashboard</a>
+    <div class="nav-title">MONITORING</div>
+    <a href="/sessions" class="nav-item">◉ &nbsp; PPPoE Sessions</a>
+    <a href="/traffic" class="nav-item">⇄ &nbsp; Traffic Monitoring</a>
+    <a href="/user-log-search" class="nav-item">⌕ &nbsp; User Log Search</a>
+    <a href="/events" class="nav-item">▤ &nbsp; Router Events</a>
+    <a href="/collector-status" class="nav-item active">⌁ &nbsp; Collector Status</a>
+    {% if user.role == 'admin' %}
+    <div class="nav-title">ADMINISTRATION</div>
+    <a href="http://172.27.27.34:8782/admin/routers" class="nav-item">⚙ &nbsp; Router Management</a>
+    <a href="/admin/users" class="nav-item">♙ &nbsp; User Management</a>
+    {% endif %}
+</aside>
+<main class="main">
+<header class="topbar">
+    <h1>Collector Status</h1>
+    <div class="account">
+        <span>{{ user.username }}</span>
+        <span class="role">{{ user.role|upper }}</span>
+        <form method="post" action="/logout" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="logout" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+<div class="container">
+    <a class="back" href="/">← Back to Dashboard</a>
+    <div class="section-head">
+        <h2>Collector Overview</h2>
+        <p>Collection status and last successful collection time for your accessible routers.</p>
+    </div>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Router</th>
+                <th>Collector</th>
+                <th>Status</th>
+                <th>Last Successful Collection</th>
+                <th>Last Error</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for c in collectors %}
+            <tr>
+                <td>{{ c.router_name }}</td>
+                <td>{{ c.collector_name }}</td>
+                <td>
+                    {% if c.status == 'SUCCESS' %}
+                        <span class="status success">SUCCESS</span>
+                    {% elif c.status in ['ERROR','FAILED'] %}
+                        <span class="status failed">{{ c.status }}</span>
+                    {% else %}
+                        <span class="status other">{{ c.status or 'UNKNOWN' }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ c.last_success.strftime('%Y-%m-%d %H:%M:%S') if c.last_success else 'Never' }}</td>
+                <td>{{ c.last_error or '-' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="empty">No collector records.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+        <section class="section">
+        <div class="section-head">
+            <h2>Detected NAT Addresses</h2>
+            <p>{{ nat_addresses|length }} detected entries</p>
+        </div>
+
+        <div class="table-wrap">
+            <table id="nat-addresses-table">
+                <thead>
+                    <tr>
+                        <th>Router</th>
+                        <th>Detected Public IP</th>
+                        <th>Status</th>
+                        <th>Observations</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for n in nat_addresses %}
+                    <tr>
+                        <td><strong>{{ n.router_name }}</strong></td>
+                        <td>{{ n.public_ip }}</td>
+                        <td>
+                            {% if n.active_recently %}
+                                <span class="status success">Active Recently</span>
+                            {% else %}
+                                <span class="status failed">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ n.observations }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="empty">
+                            No NAT addresses discovered yet.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer>Nustech Logserver | Authenticated access</footer>
+</div>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPPoE Sessions - Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:18px 25px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:#cbd5e1;text-decoration:none;margin-right:15px;font-size:13px}
+main{padding:25px;max-width:1700px;margin:auto}
+h2{margin:0 0 7px;font-size:21px}
+p{color:#64748b;font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+input,select{padding:10px;border:1px solid #d8e0eb;border-radius:6px;background:white}
+input{min-width:240px;flex:1}
+button{padding:9px 13px;border:0;border-radius:6px;background:#1d4ed8;color:white;cursor:pointer}
+.table-wrap{overflow-x:auto;background:white;border:1px solid #e8edf4;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0f5;white-space:nowrap}
+th{background:#f7f9fc;color:#526176;font-size:11px;text-transform:uppercase}
+.badge{padding:5px 8px;border-radius:15px;font-weight:bold;font-size:10px}
+.active{background:#dcfce7;color:#166534}
+.ended{background:#fee2e2;color:#991b1b}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+.count{font-size:12px;color:#64748b;margin:12px 0}
+@media(max-width:650px){main{padding:15px}header{padding:15px;flex-wrap:wrap}input{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <strong>NUSTECH LOGSERVER</strong>
+ <nav>
+  <a href="/">Dashboard</a>
+  <a href="/sessions">PPPoE Sessions</a>
+  <a href="/traffic">Traffic Monitoring</a>
+ </nav>
+ <form method="post" action="/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Logout</button>
+ </form>
+</header>
+<main>
+ <h2>PPPoE Sessions</h2>
+ <p>Active and historical PPPoE authentication and connection records.</p>
+ <div class="toolbar">
+  <input id="search" type="search" placeholder="Search username, IP, MAC or router...">
+  <select id="status">
+   <option value="all">All sessions</option>
+   <option value="active">Active only</option>
+   <option value="ended">Ended only</option>
+  </select>
+  <button onclick="location.reload()">Refresh</button>
+ </div>
+ <div class="count" id="count"></div>
+ <div class="table-wrap">
+ <table id="sessions">
+ <thead><tr>
+  <th>Username</th><th>IPv4/IPv6 Address</th><th>MAC Address</th>
+  <th>Router</th><th>Authentication</th><th>Status</th>
+  <th>Started</th><th>Ended</th><th>Duration (seconds)</th><th>Termination Cause</th>
+ </tr></thead>
+ <tbody>
+ {% for s in sessions %}
+ <tr data-status="{{ 'active' if not s.ended_at else 'ended' }}">
+  <td><strong>{{ s.username }}</strong></td>
+  <td>
+   {% if s.assigned_ipv4 %}{{ s.assigned_ipv4 }}{% endif %}
+   {% if s.assigned_ipv4 and s.assigned_ipv6 %}<br>{% endif %}
+   {% if s.assigned_ipv6 %}{{ s.assigned_ipv6 }}{% endif %}
+   {% if not s.assigned_ipv4 and not s.assigned_ipv6 %}N/A{% endif %}
+  </td>
+  <td>{{ s.mac_address or 'N/A' }}</td>
+  <td>{{ s.router_name }}</td>
+  <td>{{ s.authentication_source or 'N/A' }}</td>
+  <td><span class="badge {{ 'active' if not s.ended_at else 'ended' }}">{{ 'ACTIVE' if not s.ended_at else 'ENDED' }}</span></td>
+  <td>{{ s.started_at.strftime('%Y-%m-%d %H:%M:%S') if s.started_at else 'N/A' }}</td>
+  <td>{{ s.ended_at.strftime('%Y-%m-%d %H:%M:%S') if s.ended_at else '-' }}</td>
+  <td>{{ s.duration_seconds or 0 }}</td>
+  <td>{{ s.termination_cause or '-' }}</td>
+ </tr>
+ {% else %}
+ <tr><td colspan="10" class="empty">No PPPoE session records found.</td></tr>
+ {% endfor %}
+ </tbody></table></div>
+</main>
+<script>
+function filterRows(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const status=document.getElementById('status').value;
+ let shown=0;
+ document.querySelectorAll('#sessions tbody tr[data-status]').forEach(row=>{
+  const matchText=row.innerText.toLowerCase().includes(q);
+  const matchStatus=status==='all'||row.dataset.status===status;
+  row.style.display=matchText&&matchStatus?'':'none';
+  if(matchText&&matchStatus)shown++;
+ });
+ document.getElementById('count').textContent=shown+' session record(s) displayed';
+}
+document.getElementById('search').addEventListener('input',filterRows);
+document.getElementById('status').addEventListener('change',filterRows);
+filterRows();
+</script>
+</body>
+</html>

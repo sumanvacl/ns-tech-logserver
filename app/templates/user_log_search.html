@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Log Search | Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:19px 26px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:19px;margin:0}
+header a{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:10px 17px;
+    background:#2563eb;
+    color:white;
+    text-decoration:none;
+    font-size:13px;
+    font-weight:bold;
+    border-radius:7px;
+    border:1px solid #60a5fa;
+    transition:background .2s, transform .2s, box-shadow .2s;
+}
+header a:hover{
+    background:#1d4ed8;
+    transform:translateY(-1px);
+    box-shadow:0 4px 10px rgba(37,99,235,.3);
+}
+header a:active{transform:translateY(0)}
+main{max-width:1450px;margin:auto;padding:24px}
+.panel{background:white;border:1px solid #e3e9f2;border-radius:10px;padding:21px;margin-bottom:20px}
+h2{font-size:17px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+label{display:block;font-size:12px;font-weight:bold;margin-bottom:7px}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#172033}
+button{padding:11px 19px;border:0;border-radius:6px;background:#1d4ed8;color:white;font-weight:bold;cursor:pointer}
+.actions{display:flex;gap:10px;align-items:center;margin-top:17px;flex-wrap:wrap}
+.secondary{background:#e2e8f0;color:#172033}
+.csv{background:#0f766e}
+.pdf{background:#b91c1c}
+.muted{color:#64748b;font-size:12px}
+.error{padding:12px;background:#fee2e2;color:#991b1b;border-radius:7px;margin-bottom:15px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:12px 10px;border-bottom:1px solid #e5eaf0;text-align:left;white-space:nowrap}
+th{background:#f7f9fc;color:#475569}
+.summary{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}
+.pagination{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.pagination a{color:#1d4ed8;text-decoration:none;font-weight:bold}
+@media(max-width:750px){main{padding:12px}.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}header{padding:15px}}
+</style>
+</head>
+<body>
+<header>
+    <h1>NUSTECH / User Log Search</h1>
+    <a href="/">← Dashboard</a>
+</header>
+
+<main>
+<section class="panel">
+    <h2>Subscriber Traffic Search</h2>
+    <p class="muted">Search traffic by PPPoE username, IP address, MAC address, router, and Bangladesh date/time.</p>
+
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+    <form method="get" action="/user-log-search">
+        <div class="grid">
+            <div>
+                <label>PPPoE Username</label>
+                <input name="username" value="{{ username }}" placeholder="Exact PPPoE username">
+            </div>
+            <div>
+                <label>IP Address</label>
+                <input name="ip_address" value="{{ ip_address }}" placeholder="Source or destination IP">
+            </div>
+            <div>
+                <label>Subscriber MAC Address</label>
+                <input name="mac_address" value="{{ mac_address }}" placeholder="AA:BB:CC:DD:EE:FF">
+            </div>
+            <div>
+                <label>Router</label>
+                <select name="router_id">
+                    <option value="0">All routers</option>
+                    {% for r in routers %}
+                    <option value="{{ r.id }}" {% if router_id == r.id %}selected{% endif %}>{{ r.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>From Date</label>
+                <input type="date" name="from_date" value="{{ from_date }}" required>
+            </div>
+            <div>
+                <label>From Time (Bangladesh)</label>
+                <input type="time" step="1" name="from_time" value="{{ from_time }}" required>
+            </div>
+            <div>
+                <label>To Date</label>
+                <input type="date" name="to_date" value="{{ to_date }}" required>
+            </div>
+            <div>
+                <label>To Time (Bangladesh)</label>
+                <input type="time" step="1" name="to_time" value="{{ to_time }}" required>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" name="search" value="1">⌕ Search Traffic</button>
+            <a class="muted" href="/user-log-search">Clear filters</a>
+        </div>
+    </form>
+    <div class="actions" style="margin-top:12px">
+        <a href="/user-log-search/static"
+           style="display:inline-block;padding:10px 16px;background:#0f766e;color:white;border-radius:6px;text-decoration:none">
+            Static IP Search →
+        </a>
+    </div>
+</section>
+
+
+{% if static_mode is defined and static_mode %}
+<section class="panel">
+    <h2>Static IP Search</h2>
+    <p class="muted">Search static IP connection events from router logs.</p>
+
+    {% if static_error %}
+    <div class="error">{{ static_error }}</div>
+    {% endif %}
+
+    <form id="staticSearchForm" method="get" action="/user-log-search/static">
+        <div class="grid">
+            <div>
+                <label>Static IP Address</label>
+                <input type="text" name="static_ip" value="{{ static_ip }}"
+                       placeholder="Example: 116.212.184.82" required>
+            </div>
+            <div>
+                <label>Router</label>
+                <select name="router_id">
+                    <option value="0">All static-enabled routers</option>
+                    {% for r in routers %}
+                    <option value="{{ r.id }}"
+                        {% if static_router_id == r.id %}selected{% endif %}>
+                        {{ r.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>From Date</label>
+                <input type="date" name="from_date"
+                       value="{{ static_from_date }}" required>
+            </div>
+            <div>
+                <label>From Time (Bangladesh)</label>
+                <input type="time" step="1" name="from_time"
+                       value="{{ static_from_time }}" required>
+            </div>
+            <div>
+                <label>To Date</label>
+                <input type="date" name="to_date"
+                       value="{{ static_to_date }}" required>
+            </div>
+            <div>
+                <label>To Time (Bangladesh)</label>
+                <input type="time" step="1" name="to_time"
+                       value="{{ static_to_time }}" required>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" name="search" value="1">⌕ Search Static IP</button>
+            <a class="muted" href="/user-log-search/static">Clear filters</a>
+            <a class="muted" href="/user-log-search">Back to PPPoE Search</a>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+{% if searched and not error %}
+<section class="panel">
+    <div class="summary">
+        <h2>Internet Traffic History</h2>
+        <strong>{{ total }} records found</strong>
+    </div>
+
+    <div class="actions" style="margin-top:0;margin-bottom:17px">
+        <button type="submit" form="exportForm" formaction="/user-log-search/export/csv" class="csv">↓ Download CSV</button>
+        <button type="submit" form="exportForm" formaction="/user-log-search/export/pdf" class="pdf">▤ Generate PDF Report</button>
+    </div>
+
+    <form id="exportForm" method="get">
+        <input type="hidden" name="username" value="{{ username }}">
+        <input type="hidden" name="ip_address" value="{{ ip_address }}">
+        <input type="hidden" name="mac_address" value="{{ mac_address }}">
+        <input type="hidden" name="router_id" value="{{ router_id }}">
+        <input type="hidden" name="from_date" value="{{ from_date }}">
+        <input type="hidden" name="from_time" value="{{ from_time }}">
+        <input type="hidden" name="to_date" value="{{ to_date }}">
+        <input type="hidden" name="to_time" value="{{ to_time }}">
+    </form>
+
+    <div class="table-wrap">
+    <table>
+        <thead>
+        <tr>
+            <th>Timestamp (BD)</th>
+            <th>PPPoE Username</th>
+            <th>MAC Address</th>
+            <th>Subscriber Address</th>
+            <th>Source IP</th>
+            <th>Source Port</th>
+            <th>Destination IP</th>
+            <th>Destination Port</th>
+            <th>Router</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td>{{ row.pppoe_username }}</td>
+            <td>{{ row.mac_address or '-' }}</td>
+            <td>
+                {% if row.assigned_ipv4 %}{{ row.assigned_ipv4 }}{% endif %}
+                {% if row.assigned_ipv6 %}<br>{{ row.assigned_ipv6 }}{% endif %}
+                {% if not row.assigned_ipv4 and not row.assigned_ipv6 %}N/A{% endif %}
+            </td>
+            <td>{{ row.source_ip }}</td>
+            <td>{{ row.source_port or '-' }}</td>
+            <td>{{ destination_names.get(row.destination_ip, row.destination_ip) }}</td>
+            <td>{{ row.destination_port or '-' }}</td>
+            <td>{{ row.router_name }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10">No traffic records found for this search.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    {% if total > page_size %}
+    <div class="pagination">
+        <span class="muted">Page {{ page }} of {{ pages }} · Showing up to {{ page_size }} records per page</span>
+        <div class="actions">
+            {% if page > 1 %}
+            <a href="/user-log-search?username={{ username|urlencode }}&ip_address={{ ip_address|urlencode }}&mac_address={{ mac_address|urlencode }}&from_date={{ from_date }}&to_date={{ to_date }}&from_time={{ from_time }}&to_time={{ to_time }}&router_id={{ router_id }}&search=1&page={{ page - 1 }}">← Previous</a>
+            {% endif %}
+            {% if page < pages %}
+            <a href="/user-log-search?username={{ username|urlencode }}&ip_address={{ ip_address|urlencode }}&mac_address={{ mac_address|urlencode }}&from_date={{ from_date }}&to_date={{ to_date }}&from_time={{ from_time }}&to_time={{ to_time }}&router_id={{ router_id }}&search=1&page={{ page + 1 }}">Next →</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if static_mode is defined and static_mode and static_searched %}
+<section class="panel">
+    <div class="summary">
+        <h2>Static IP Connection Events</h2>
+        <strong>{{ static_total }} records found</strong>
+    </div>
+
+    <p class="muted">
+        IP: {{ static_ip }} · Connection-event logs · Bangladesh Time
+    </p>
+
+    <div class="table-wrap">
+    <table>
+        <thead>
+        <tr>
+            <th>Timestamp (BD)</th>
+            <th>Subscriber Address</th>
+            <th>Source IP</th>
+            <th>Source Port</th>
+            <th>Destination IP</th>
+            <th>Destination Port</th>
+            <th>MAC Address</th>
+            <th>Router</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for row in static_rows %}
+        <tr>
+            <td>{{ row.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td>{{ static_ip }}</td>
+            <td>{{ row.source_ip }}</td>
+            <td>{{ row.source_port }}</td>
+            <td>{{ destination_names.get(row.destination_ip, row.destination_ip) }}</td>
+            <td>{{ row.destination_port }}</td>
+            <td>{{ row.mac_address }}</td>
+            <td>{{ row.router_name }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">No connection events found for this search.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    {% if static_total > static_page_size %}
+    <div class="pagination">
+        <span class="muted">
+            Page {{ static_page }} of {{ static_pages }}
+            · Showing up to {{ static_page_size }} records per page
+        </span>
+        <div class="actions">
+            {% if static_page > 1 %}
+            <a href="/user-log-search/static?static_ip={{ static_ip|urlencode }}&router_id={{ static_router_id }}&from_date={{ static_from_date }}&to_date={{ static_to_date }}&from_time={{ static_from_time }}&to_time={{ static_to_time }}&search=1&page={{ static_page - 1 }}">← Previous</a>
+            {% endif %}
+            {% if static_page < static_pages %}
+            <a href="/user-log-search/static?static_ip={{ static_ip|urlencode }}&router_id={{ static_router_id }}&from_date={{ static_from_date }}&to_date={{ static_to_date }}&from_time={{ static_from_time }}&to_time={{ static_to_time }}&search=1&page={{ static_page + 1 }}">Next →</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+</main>
+</body>
+</html>

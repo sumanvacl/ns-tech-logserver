@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Management | Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:20px 28px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:20px;margin:0}
+header a{color:#dbeafe;text-decoration:none;font-size:13px}
+main{max-width:1350px;margin:auto;padding:25px}
+.panel{background:white;border:1px solid #e5eaf0;border-radius:10px;padding:22px;margin-bottom:22px}
+h2{font-size:17px;margin:0 0 18px}
+h3{font-size:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+input,select{padding:10px;border:1px solid #cbd5e1;border-radius:6px;background:white}
+input[type=text],input[type=password],select{width:100%}
+button{border:0;border-radius:6px;padding:10px 13px;cursor:pointer;font-weight:bold}
+.primary{background:#1d4ed8;color:white}
+.secondary{background:#e2e8f0;color:#172033}
+.danger{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534;padding:12px;border-radius:7px;margin-bottom:15px}
+.error{background:#fee2e2;color:#991b1b;padding:12px;border-radius:7px;margin-bottom:15px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #e5eaf0;vertical-align:top}
+th{background:#f7f9fc;white-space:nowrap}
+.badge{font-size:11px;font-weight:bold;padding:5px 8px;border-radius:20px}
+.enabled{background:#dcfce7;color:#166534}
+.disabled{background:#fee2e2;color:#991b1b}
+.hint{font-size:12px;color:#64748b;margin-top:7px}
+.user-form{min-width:350px;display:grid;gap:9px}
+.assignments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+.assignments label{font-size:12px;display:flex;align-items:center;gap:7px}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+form{margin:0}
+@media(max-width:650px){main{padding:13px}.grid{grid-template-columns:1fr}header{padding:17px}.assignments{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+    <h1>User Management</h1>
+    <a href="/">← Back to Dashboard</a>
+</header>
+<main>
+{% if result %}<div class="success">{{ result }}</div>{% endif %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<section class="panel">
+<h2>Create User</h2>
+<form method="post" action="/admin/users/create">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="grid">
+    <input type="text" name="username" placeholder="Username" maxlength="100" required>
+    <input type="password" name="password" placeholder="Password (minimum 12 characters)" minlength="12" required>
+    <select name="role" id="new-role" onchange="toggleCreateAssignments()">
+        <option value="user">Normal User</option>
+        <option value="admin">Administrator</option>
+    </select>
+</div>
+<div id="create-assignments">
+<h3>Assign Routers</h3>
+<div class="assignments">
+{% for r in routers %}
+<label><input type="checkbox" name="router_ids" value="{{ r.id }}"> {{ r.name }} ({{ r.management_ip }})</label>
+{% else %}
+<p class="hint">No routers are registered.</p>
+{% endfor %}
+</div>
+<p class="hint">A normal user sees only assigned routers. You may create an account without assigning a router.</p>
+</div>
+<p><button class="primary" type="submit">Create User</button></p>
+</form>
+</section>
+
+<section class="panel">
+<h2>Registered Users</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>ID</th><th>Account</th><th>Status</th><th>Created</th><th>Last Login</th><th>Edit User / Router Access</th><th>Account Action</th></tr>
+</thead>
+<tbody>
+{% for u in users %}
+<tr>
+<td>{{ u.id }}</td>
+<td><strong>{{ u.username }}</strong><br>
+{% if u.role == 'admin' %}<span class="badge enabled">ADMIN</span>
+{% else %}<span class="badge secondary">USER</span>{% endif %}
+</td>
+<td>
+{% if u.is_active %}<span class="badge enabled">ACTIVE</span>
+{% else %}<span class="badge disabled">INACTIVE</span>{% endif %}
+</td>
+<td>{{ u.created_at or '' }}</td>
+<td>{{ u.last_login or 'Never' }}</td>
+<td>
+<form class="user-form" method="post" action="/admin/users/{{ u.id }}/update">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="text" name="username" value="{{ u.username }}" maxlength="100" required>
+<select name="role" onchange="toggleAssignments(this)">
+<option value="user" {% if u.role == 'user' %}selected{% endif %}>Normal User</option>
+<option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Administrator</option>
+</select>
+<input type="password" name="password" placeholder="New password (leave blank to keep current)" minlength="12">
+<div class="assignment-box" {% if u.role == 'admin' %}style="display:none"{% endif %}>
+<strong>Router access</strong>
+<div class="assignments">
+{% for r in routers %}
+<label><input type="checkbox" name="router_ids" value="{{ r.id }}"
+{% if r.id in assignments.get(u.id, []) %}checked{% endif %}>
+{{ r.name }}</label>
+{% else %}
+<span class="hint">No routers registered.</span>
+{% endfor %}
+</div>
+</div>
+<button class="primary" type="submit">Save User</button>
+</form>
+</td>
+<td>
+<form method="post" action="/admin/users/{{ u.id }}/toggle"
+onsubmit="return confirm('{{ 'Deactivate' if u.is_active else 'Activate' }} this account?');">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="{{ 'danger' if u.is_active else 'secondary' }}" type="submit">
+{{ 'Deactivate' if u.is_active else 'Activate' }}
+</button>
+</form>
+</td>
+</tr>
+{% else %}
+<tr><td colspan="7">No users found.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+</main>
+<script>
+function toggleAssignments(select){
+    const box=select.parentElement.querySelector('.assignment-box');
+    if(box) box.style.display=select.value==='admin'?'none':'block';
+}
+function toggleCreateAssignments(){
+    const role=document.getElementById('new-role').value;
+    document.getElementById('create-assignments').style.display=role==='admin'?'none':'block';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Router Events - Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:18px 25px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:#cbd5e1;text-decoration:none;margin-right:15px;font-size:13px}
+main{padding:25px;max-width:1800px;margin:auto}
+h2{margin:0 0 7px;font-size:21px}
+p{color:#64748b;font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+input,select{padding:10px;border:1px solid #d8e0eb;border-radius:6px;background:white}
+input{min-width:220px;flex:1}
+button{padding:9px 13px;border:0;border-radius:6px;background:#1d4ed8;color:white;cursor:pointer}
+.reset{background:#64748b;text-decoration:none;color:white;padding:10px 13px;border-radius:6px;font-size:13px}
+.table-wrap{overflow-x:auto;background:white;border:1px solid #e8edf4;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #edf0f5;vertical-align:top}
+th{background:#f7f9fc;color:#526176;font-size:11px;text-transform:uppercase;white-space:nowrap}
+td.message{min-width:280px;white-space:normal;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:bold}
+.info{background:#dbeafe;color:#1d4ed8}
+.warning{background:#fef3c7;color:#92400e}
+.error,.critical{background:#fee2e2;color:#b91c1c}
+.empty{text-align:center;color:#94a3b8;padding:25px}
+.count{font-size:12px;color:#64748b;margin:12px 0}
+@media(max-width:650px){main{padding:15px}header{padding:15px;flex-wrap:wrap}input{min-width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <strong>NUSTECH LOGSERVER</strong>
+ <nav>
+  <a href="/">Dashboard</a>
+  <a href="/sessions">PPPoE Sessions</a>
+  <a href="/traffic">Traffic Monitoring</a>
+  <a href="/events">Router Events</a>
+ </nav>
+ <form method="post" action="/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Logout</button>
+ </form>
+</header>
+<main>
+ <h2>Router Events</h2>
+ <p>Centralized MikroTik router events and PPPoE activity.</p>
+
+ <form method="get" action="/events" class="toolbar">
+  <select name="router_id">
+   <option value="0">All accessible routers</option>
+   {% for r in routers %}
+   <option value="{{ r.id }}" {% if selected_router == r.id %}selected{% endif %}>{{ r.name }}</option>
+   {% endfor %}
+  </select>
+
+  <select name="severity">
+   <option value="">All severities</option>
+   <option value="info" {% if selected_severity == 'info' %}selected{% endif %}>Info</option>
+   <option value="warning" {% if selected_severity == 'warning' %}selected{% endif %}>Warning</option>
+   <option value="error" {% if selected_severity == 'error' %}selected{% endif %}>Error</option>
+   <option value="critical" {% if selected_severity == 'critical' %}selected{% endif %}>Critical</option>
+  </select>
+
+  <select name="event_type">
+   <option value="">All event types</option>
+   {% for t in event_types %}
+   <option value="{{ t.topic }}" {% if selected_type == t.topic %}selected{% endif %}>{{ t.topic }}</option>
+   {% endfor %}
+  </select>
+
+  <input type="search" name="search" value="{{ search }}" placeholder="Search router, message or source IP">
+  <button type="submit">Apply Filters</button>
+  <a href="/events" class="reset">Reset</a>
+ </form>
+
+ <div class="count">Showing {{ events|length }} event(s), maximum 500.</div>
+
+ <div class="table-wrap">
+ <table>
+ <thead>
+ <tr>
+  <th>Event Time (BD)</th>
+  <th>Router</th>
+  <th>Event Type</th>
+  <th>Severity</th>
+  <th>Facility</th>
+  <th>Message</th>
+  <th>Source IP</th>
+ </tr>
+ </thead>
+ <tbody>
+ {% for e in events %}
+ <tr>
+  <td>
+   {{ e.event_time.strftime('%Y-%m-%d %H:%M:%S') if e.event_time else e.received_at.strftime('%Y-%m-%d %H:%M:%S') }}
+  </td>
+  <td><strong>{{ e.router_name }}</strong></td>
+  <td>{{ e.topic or 'N/A' }}</td>
+  <td><span class="badge {{ (e.severity or 'info')|lower }}">{{ e.severity or 'info' }}</span></td>
+  <td>{{ e.facility or '-' }}</td>
+  <td class="message">{{ e.message }}</td>
+  <td>{{ e.source_ip or '-' }}</td>
+ </tr>
+ {% else %}
+ <tr><td colspan="7" class="empty">No router events found.</td></tr>
+ {% endfor %}
+ </tbody>
+ </table>
+ </div>
+</main>
+</body>
+</html>

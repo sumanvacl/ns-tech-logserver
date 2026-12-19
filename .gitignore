@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+.env.*
+
+# Runtime configuration and secrets
+config/router.ini
+config/security.ini
+/etc/nustech-logserver/
+*.pgpass
+pgpass
+*.pem
+*.key
+*.p12
+*.pfx
+*.csr
+
+# Logs, local state and database exports
+logs/*
+!logs/.gitkeep
+*.log
+*.log.*
+*.dump
+*.backup
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+backups/
+
+# Local/editor files
+.lesshst
+.local/
+.DS_Store
+.idea/
+.vscode/

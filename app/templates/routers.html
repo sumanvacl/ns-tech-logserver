@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Router Management | Nustech Logserver</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#101c32;color:white;padding:20px 28px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:20px;margin:0}
+header a{color:#dbeafe;text-decoration:none;font-size:13px}
+main{max-width:1450px;margin:auto;padding:25px}
+.panel{background:white;border:1px solid #e5eaf0;border-radius:10px;padding:22px;margin-bottom:22px}
+h2{font-size:17px;margin:0 0 18px}
+h3{font-size:14px;margin:12px 0}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:5px;background:white;font-size:14px}
+input[readonly]{background:#f1f1f1;color:#475569}
+button{border:0;border-radius:5px;padding:10px 14px;cursor:pointer;font-weight:bold}
+.primary{background:#2685b5;color:white}
+.secondary{background:#e2e8f0;color:#172033}
+.danger{background:#fee2e2;color:#991b1b}
+.close-btn{background:#ef7065;color:white}
+.success{background:#dcfce7;color:#166534;padding:12px;border-radius:7px;margin-bottom:15px}
+.error{background:#fee2e2;color:#991b1b;padding:12px;border-radius:7px;margin-bottom:15px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #e5eaf0;white-space:nowrap}
+th{background:#f7f9fc}
+form{margin:0}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.edit-form{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:10px;min-width:340px}
+.badge{font-size:11px;font-weight:bold;padding:5px 8px;border-radius:20px}
+.enabled{background:#dcfce7;color:#166534}
+.disabled{background:#fee2e2;color:#991b1b}
+.hint{font-size:12px;color:#64748b;margin-top:7px}
+.edit-row td{background:#fafcff}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:1000;align-items:center;justify-content:center;padding:18px}
+.modal-backdrop.open{display:flex}
+.modal{background:white;width:min(900px,100%);max-height:92vh;overflow:auto;border-radius:9px;box-shadow:0 12px 40px #0003}
+.modal-head{padding:21px 20px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}
+.modal-head h2{margin:0;font-size:17px;font-weight:normal}
+.modal-x{background:transparent;color:#999;font-size:22px;padding:0 5px}
+.modal-body{padding:22px 20px}
+.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 30px}
+.field label{display:block;font-size:14px;font-weight:bold;margin-bottom:8px}
+.field.full{grid-column:1/-1}
+.api-options{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px 30px;margin-top:20px}
+.api-toggle{display:flex;align-items:center;gap:9px;margin-top:8px}
+.api-toggle input{width:auto}
+.api-fields{display:contents}
+.api-fields.disabled-fields{display:none}
+.facility-note{font-size:12px;color:#64748b;margin-top:7px}
+.modal-foot{border-top:1px solid #e5e7eb;margin:20px 5px 0;padding:20px 0 0;display:flex;justify-content:flex-end;gap:10px}
+@media(max-width:750px){
+ main{padding:13px}
+ header{padding:17px}
+ .form-grid,.api-options{grid-template-columns:1fr}
+ .field.full{grid-column:auto}
+ .modal-body{padding:17px}
+}
+</style>
+</head>
+<body>
+<header>
+    <h1>Router Management</h1>
+    <a href="/">← Back to Dashboard</a>
+</header>
+
+<main>
+{% if result %}<div class="success">{{ result }}</div>{% endif %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<section class="panel">
+    <h2>Test RouterOS API Connection</h2>
+    <form method="post" action="/admin/routers/test">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="edit-form">
+            <input name="management_ip" placeholder="Router management IP" required>
+            <input name="api_port" type="number" value="8728" min="1" max="65535" required>
+            <input name="api_username" placeholder="API username" required>
+            <input name="api_password" type="password" placeholder="API password" required>
+        </div>
+        <p><button class="primary" type="submit">Test Connection</button></p>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="toolbar">
+        <h2 style="margin:0">Registered Routers</h2>
+        <button class="primary" type="button" onclick="openAddModal()">+ Add Router</button>
+    </div>
+
+    <div class="table-wrap">
+    <table>
+    <thead>
+    <tr>
+        <th>ID</th><th>Router</th><th>Management IP</th><th>Syslog Source IP</th>
+        <th>Facility</th><th>API Port</th><th>PPPoE</th><th>Static</th>
+        <th>NAT</th><th>NAT Association</th><th>Credentials</th><th>Status</th><th>Actions</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for r in routers %}
+    <tr>
+        <td>{{ r.id }}</td>
+        <td><strong>{{ r.name }}</strong><br><small>{{ r.identity or '' }}</small></td>
+        <td>{{ r.management_ip }}</td>
+        <td>{{ r.syslog_source_ip }}</td>
+        <td><span class="badge">{{ r.syslog_facility }}</span></td>
+        <td>{{ r.api_port }}</td>
+        <td>{% if r.pppoe_enabled %}<span class="badge enabled">YES</span>{% else %}<span class="badge disabled">NO</span>{% endif %}</td>
+        <td>{% if r.static_enabled %}<span class="badge enabled">YES</span>{% else %}<span class="badge disabled">NO</span>{% endif %}</td>
+        <td>{% if r.nat_enabled %}<span class="badge enabled">YES</span>{% else %}<span class="badge disabled">NO</span>{% endif %}</td>
+        <td>{{ r.nat_router_name or 'Not assigned' }}</td>
+        <td>{% if r.credentials_configured %}Configured ({{ r.api_username }}){% else %}Not configured{% endif %}</td>
+        <td>{% if r.enabled %}<span class="badge enabled">ENABLED</span>{% else %}<span class="badge disabled">DISABLED</span>{% endif %}</td>
+        <td>
+            <div class="actions">
+                <form method="post" action="/admin/routers/{{ r.id }}/toggle">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="secondary" type="submit">{{ 'Disable' if r.enabled else 'Enable' }}</button>
+                </form>
+                <form method="post" action="/admin/routers/{{ r.id }}/delete"
+                      onsubmit="return confirm('Soft-delete this router? Historical records will be preserved.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="danger" type="submit">Delete</button>
+                </form>
+            </div>
+        </td>
+    </tr>
+    <tr class="edit-row">
+        <td colspan="13">
+        <form method="post" action="/admin/routers/{{ r.id }}/update">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <h3>Edit Router: {{ r.name }}</h3>
+            <div class="edit-form">
+                <input name="name" value="{{ r.name }}" placeholder="Router name" required>
+                <input name="management_ip" value="{{ r.management_ip }}" placeholder="Management IP" required>
+                <input name="syslog_source_ip" value="{{ r.syslog_source_ip }}" placeholder="Syslog Source IP" required>
+                <input name="api_port" type="number" value="{{ r.api_port }}" min="1" max="65535" required>
+                <input name="api_username" placeholder="New API username (optional)">
+                <input name="api_password" type="password" placeholder="New API password (optional)">
+            </div>
+            <h3>Router Capabilities</h3>
+            <div class="actions">
+                <label><input style="width:auto" type="checkbox" name="pppoe_enabled" value="true" {% if r.pppoe_enabled %}checked{% endif %}> PPPoE</label>
+                <label><input style="width:auto" type="checkbox" name="static_enabled" value="true" {% if r.static_enabled %}checked{% endif %}> Static</label>
+                <label><input style="width:auto" type="checkbox" name="nat_enabled" value="true" {% if r.nat_enabled %}checked{% endif %}> NAT</label>
+            </div>
+            <h3>NAT Router Association</h3>
+            <select name="nat_router_id">
+                <option value="">No NAT router assigned</option>
+                {% for nr in nat_routers %}
+                <option value="{{ nr.id }}" {% if r.nat_router_id == nr.id %}selected{% endif %}>
+                    {{ nr.name }} ({{ nr.management_ip }}){% if nr.id == r.id %} — This router{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+            <p class="hint">Select an enabled router with NAT enabled. Select this router for a single-router PPPoE + NAT setup.</p>
+            <p><button class="primary" type="submit">Save Changes</button></p>
+        </form>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="13">No routers registered.</td></tr>
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+</section>
+</main>
+
+<div class="modal-backdrop" id="addModal" onclick="if(event.target===this)closeAddModal()">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+        <h2 id="modalTitle">Add Router</h2>
+        <button class="modal-x" type="button" onclick="closeAddModal()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+    <form method="post" action="/admin/routers/create" id="addRouterForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid">
+            <div class="field">
+                <label>Logserver IP</label>
+                <input value="172.27.27.34" readonly>
+            </div>
+            <div class="field">
+                <label>Router Name</label>
+                <input name="name" placeholder="Router name" maxlength="100" required>
+            </div>
+            <div class="field">
+                <label>Configuration Type</label>
+                <select name="config_type" id="configType" required onchange="updateFacility()">
+                    <option value="ACCESS">ACCESS</option>
+                    <option value="STATIC">STATIC</option>
+                    <option value="NAT">NAT</option>
+                    <option value="ACCESS_NAT">ACCESS + NAT</option>
+                    <option value="STATIC_NAT">STATIC + NAT</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Management IP</label>
+                <input name="management_ip" placeholder="Router management IP" required>
+            </div>
+            <div class="field">
+                <label>Syslog Source IP</label>
+                <input name="syslog_source_ip" placeholder="Syslog source IP" required>
+            </div>
+            <div class="field">
+                <label>Expected Syslog Facility</label>
+                <input id="syslogFacility" value="local6" readonly>
+                <div class="facility-note">NAT-enabled routers use local5; other routers use local6.</div>
+            </div>
+        </div>
+
+        <div class="api-options">
+            <div class="field">
+                <label>Use API</label>
+                <div class="api-toggle">
+                    <input type="checkbox" name="use_api" value="true" id="useApi" onchange="toggleApiFields()">
+                    <span>Enable RouterOS API</span>
+                </div>
+            </div>
+            <div class="field">
+                <label>API Port</label>
+                <input name="api_port" type="number" value="8728" min="1" max="65535" required>
+            </div>
+            <div class="field">
+                <label>NAT Router Association</label>
+                <select name="nat_router_id">
+                    <option value="">No NAT router assigned</option>
+                    {% for nr in nat_routers %}
+                    <option value="{{ nr.id }}">{{ nr.name }} ({{ nr.management_ip }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field api-fields disabled-fields" id="apiUsernameField">
+                <label>API Username</label>
+                <input name="api_username" id="apiUsername" placeholder="RouterOS API username" disabled>
+            </div>
+            <div class="field api-fields disabled-fields" id="apiPasswordField">
+                <label>API Password</label>
+                <input name="api_password" id="apiPassword" type="password" placeholder="RouterOS API password" disabled>
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <button class="close-btn" type="button" onclick="closeAddModal()">Close</button>
+            <button class="primary" type="submit">Add Router</button>
+        </div>
+    </form>
+    </div>
+</div>
+</div>
+
+<script>
+function openAddModal(){
+    document.getElementById('addModal').classList.add('open');
+}
+function closeAddModal(){
+    document.getElementById('addModal').classList.remove('open');
+}
+function toggleApiFields(){
+    const enabled=document.getElementById('useApi').checked;
+    document.getElementById('apiUsernameField').classList.toggle('disabled-fields',!enabled);
+    document.getElementById('apiPasswordField').classList.toggle('disabled-fields',!enabled);
+    document.getElementById('apiUsername').disabled=!enabled;
+    document.getElementById('apiPassword').disabled=!enabled;
+    document.getElementById('apiUsername').required=enabled;
+    document.getElementById('apiPassword').required=enabled;
+}
+function updateFacility(){
+    const type=document.getElementById('configType').value;
+    const natEnabled=(type==='NAT'||type==='ACCESS_NAT'||type==='STATIC_NAT');
+    document.getElementById('syslogFacility').value=natEnabled?'local5':'local6';
+}
+document.addEventListener('keydown',function(e){
+    if(e.key==='Escape')closeAddModal();
+});
+</script>
+</body>
+</html>

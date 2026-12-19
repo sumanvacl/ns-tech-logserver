@@ -62,6 +62,40 @@ def require_user(request: Request):
     return user
 
 
+ROUTER_ROLE_LEVEL = {"viewer": 1, "operator": 2, "admin": 3}
+
+
+def get_router_role(user, router_id):
+    """Return a user's effective role for one router, or None when unassigned."""
+    if user.get("role") == "admin":
+        return "admin"
+
+    with get_admin_connection() as conn:
+        row = conn.execute("""
+            SELECT access_role
+            FROM user_router_access
+            WHERE user_id = %s AND router_id = %s
+        """, (user["id"], router_id)).fetchone()
+
+    return row["access_role"] if row else None
+
+
+def require_router_role(request: Request, router_id: int, minimum_role="viewer"):
+    """Require the minimum router-specific role; global admins always pass."""
+    user = require_user(request)
+    if minimum_role not in ROUTER_ROLE_LEVEL:
+        raise ValueError("Invalid minimum router role.")
+
+    assigned_role = get_router_role(user, router_id)
+    if (
+        assigned_role is None
+        or ROUTER_ROLE_LEVEL[assigned_role] < ROUTER_ROLE_LEVEL[minimum_role]
+    ):
+        raise HTTPException(status_code=403, detail="Insufficient router permissions.")
+
+    return user
+
+
 def require_admin(request: Request):
     user = require_user(request)
 

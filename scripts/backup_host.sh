@@ -7,11 +7,7 @@ umask 077
 APP_DIR="${APP_DIR:-/opt/nustech-logserver}"
 BACKUP_DIR="${BACKUP_DIR:-/root/nustech-logserver-backups}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-WORK="$(mktemp -d "${BACKUP_DIR}/.work-${STAMP}.XXXXXX")"
 ARCHIVE="${BACKUP_DIR}/nustech-logserver-host-${STAMP}.tar.gz"
-
-cleanup() { rm -rf "$WORK"; }
-trap cleanup EXIT
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run this script as root: sudo $0" >&2
@@ -21,7 +17,10 @@ if [[ ! -d "$APP_DIR" ]]; then
   echo "Application directory not found: $APP_DIR" >&2
   exit 1
 fi
-install -d -m 0700 "$BACKUP_DIR" "$WORK"
+install -d -m 0700 "$BACKUP_DIR"
+WORK="$(mktemp -d "${BACKUP_DIR}/.work-${STAMP}.XXXXXX")"
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
 
 mkdir -p "$WORK"/{application,postgresql,system,systemd,rsyslog,network,scheduled-tasks,private-config}
 

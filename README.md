@@ -163,3 +163,28 @@ python3 -m compileall -q app collectors scripts
 ```
 
 Then perform the live integration checks listed in the existing-installation procedure. Syntax checks do not verify database compatibility, RouterOS connectivity, syslog permissions, or service startup.
+
+
+## Host backup and migration
+
+For a repeatable host-level backup and a fresh-server package baseline, see
+[`docs/RESTORE.md`](docs/RESTORE.md).
+
+- `scripts/backup_host.sh` creates a root-only archive containing the application
+  tree, PostgreSQL cluster dump, private runtime configuration, relevant systemd
+  units, rsyslog/PostgreSQL configuration, and host package/network inventories.
+- `scripts/install_dependencies.sh` installs the base Ubuntu packages needed
+  before restoring the application and database.
+
+Run the backup on the source server:
+
+```bash
+sudo bash scripts/backup_host.sh
+```
+
+The resulting archive is written under
+`/root/nustech-logserver-backups/`. It contains production credentials,
+encryption keys and database contents. **Never upload the archive or its checksum
+contents to this public source repository.** Store it encrypted and restrict
+access. The script records network/firewall settings for review but does not
+automatically apply them on the destination host.

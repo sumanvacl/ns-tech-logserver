@@ -38,8 +38,9 @@ pg_config --version > "$WORK/system/postgresql-client-version.txt" 2>&1 || true
 
 echo "[2/8] Archiving application source (including private runtime config)"
 tar -czf "$WORK/application/application.tar.gz" \
-  --exclude='./venv' --exclude='./.git' --exclude='./__pycache__' \
-  --exclude='*.pyc' --exclude='./logs' -C "$(dirname "$APP_DIR")" "$(basename "$APP_DIR")"
+  --exclude="$(basename "$APP_DIR")/venv" --exclude="$(basename "$APP_DIR")/.git" \
+  --exclude="$(basename "$APP_DIR")/__pycache__" --exclude="*.pyc" \
+  --exclude="$(basename "$APP_DIR")/logs" -C "$(dirname "$APP_DIR")" "$(basename "$APP_DIR")"
 
 echo "[3/8] Backing up PostgreSQL databases and roles"
 if ! command -v pg_dumpall >/dev/null; then

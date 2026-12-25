@@ -328,8 +328,11 @@ def user_log_search(
 def export_user_logs_csv(request: Request):
     try:
         data = get_export_data(request)
-    except ValueError as exc:
-        return HTMLResponse(str(exc), status_code=400)
+    except ValueError:
+        return HTMLResponse(
+            "Invalid export filters. Please check your search criteria.",
+            status_code=400,
+        )
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -364,8 +367,11 @@ def export_user_logs_csv(request: Request):
 def export_user_logs_pdf(request: Request):
     try:
         data = get_export_data(request)
-    except ValueError as exc:
-        return HTMLResponse(str(exc), status_code=400)
+    except ValueError:
+        return HTMLResponse(
+            "Invalid export filters. Please check your search criteria.",
+            status_code=400,
+        )
 
     buffer = io.BytesIO()
     document = SimpleDocTemplate(

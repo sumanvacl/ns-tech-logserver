@@ -1,6 +1,6 @@
-# Nustech Logserver
+# NS Tech Logserver
 
-Nustech Logserver is a Python/FastAPI and PostgreSQL application for centralized MikroTik RouterOS logging, PPPoE session visibility, subscriber traffic search, router events, and optional NAT-address observations.
+NS Tech Logserver is a Python/FastAPI and PostgreSQL application for centralized MikroTik RouterOS logging, PPPoE session visibility, subscriber traffic search, router events, and optional NAT-address observations.
 
 ## Included components
 

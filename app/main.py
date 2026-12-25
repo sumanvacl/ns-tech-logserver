@@ -21,7 +21,7 @@ from app.router_admin import router as router_admin
 from app.user_log_search import router as user_log_search_router
 from app.user_admin import router as user_admin_router
 
-app = FastAPI(title="Nustech Logserver", version="1.0.0")
+app = FastAPI(title="NS Tech Logserver", version="1.0.0")
 app.include_router(router_admin)
 app.include_router(user_log_search_router)
 app.include_router(user_admin_router)
